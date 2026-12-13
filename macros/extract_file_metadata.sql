@@ -21,27 +21,33 @@
     DELIVERY_ID is FILE_NAME without its _1-<table>.csv suffix, the same for
     every table of one delivery: join one ALR table to another on it.
 -#}
-{% macro extract_file_metadata() %}
-split_part(FILE_NAME, '.', 4) as FILE_TYPE,
-    CASE WHEN split_part(FILE_NAME, '.', 5) LIKE 'D%'
-        THEN concat('Y20', substring(split_part(FILE_NAME, '.', 5),2,2))
-        ELSE split_part(FILE_NAME, '.', 5)
-        END AS FILE_PERIOD,
-    CASE WHEN split_part(FILE_NAME, '.', 5) LIKE 'D%'
-      THEN concat('20', substring(split_part(FILE_NAME, '.', 5),2,2))
-      ELSE concat('20', substring(split_part(FILE_NAME, '.', 6),2,2)) END as PERFORMANCE_YEAR,
-    CASE WHEN split_part(FILE_NAME, '.', 5) LIKE 'D%'
-          THEN split_part(FILE_NAME, '.', 6)
-          ELSE split_part(FILE_NAME, '.', 7) END as ITERATION,
+{% macro extract_file_metadata(file_name='FILE_NAME') %}
+{%- set p4 = "split_part(" ~ file_name ~ ", '.', 4)" -%}
+{%- set p5 = "split_part(" ~ file_name ~ ", '.', 5)" -%}
+{%- set p6 = "split_part(" ~ file_name ~ ", '.', 6)" -%}
+{%- set p7 = "split_part(" ~ file_name ~ ", '.', 7)" -%}
+{%- set is_initial = p5 ~ " LIKE 'D%'" -%}
+{%- set p6_year = "concat('20', substring(" ~ p6 ~ ", 2, 2))" -%}
+    {{ p4 }} as FILE_TYPE,
+    CASE WHEN {{ is_initial }}
+        THEN concat('Y20', substring({{ p5 }}, 2, 2))
+        ELSE {{ p5 }}
+    END AS FILE_PERIOD,
+    CASE WHEN {{ is_initial }}
+        THEN concat('20', substring({{ p5 }}, 2, 2))
+        ELSE {{ p6_year }}
+    END as PERFORMANCE_YEAR,
+    CASE WHEN {{ is_initial }}
+        THEN {{ p6 }}
+        ELSE {{ p7 }}
+    END as ITERATION,
     CASE
-        WHEN split_part(FILE_NAME, '.', 4) = 'QALR' THEN 'quarterly'
-        WHEN split_part(FILE_NAME, '.', 4) <> 'AALR' THEN NULL
-        WHEN split_part(FILE_NAME, '.', 5) LIKE 'D%' THEN 'initial'
-        WHEN split_part(FILE_NAME, '.', 5) NOT LIKE 'Y%' THEN NULL
-        WHEN substring(split_part(FILE_NAME, '.', 5),2,4) = concat('20', substring(split_part(FILE_NAME, '.', 6),2,2))
-          THEN 'settlement'
-        WHEN substring(split_part(FILE_NAME, '.', 5),2,4) < concat('20', substring(split_part(FILE_NAME, '.', 6),2,2))
-          THEN 'benchmark'
-        END AS ALR_FILE_TYPE,
-    split_part(FILE_NAME, '_', 1) AS DELIVERY_ID
+        WHEN {{ p4 }} = 'QALR' THEN 'quarterly'
+        WHEN {{ p4 }} <> 'AALR' THEN NULL
+        WHEN {{ is_initial }} THEN 'initial'
+        WHEN {{ p5 }} NOT LIKE 'Y%' THEN NULL
+        WHEN substring({{ p5 }}, 2, 4) = {{ p6_year }} THEN 'settlement'
+        WHEN substring({{ p5 }}, 2, 4) < {{ p6_year }} THEN 'benchmark'
+    END AS ALR_FILE_TYPE,
+    split_part({{ file_name }}, '_', 1) AS DELIVERY_ID
 {% endmacro %}

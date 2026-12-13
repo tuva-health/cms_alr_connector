@@ -58,9 +58,9 @@ models:
       no row for (calendar year Y<yyyy>, the seed's benchmark priority).
       Benchmark years are fixed for an agreement period, so an ACO past the
       agreement's first year gets benchmark AALRs for years earlier than the
-      seed's PY-3..PY-1 rows. aalr_history, aalr_governing_file and
-      aalr_settlement_population join a file to it on performance year,
-      period and alr_file_type.
+      seed's PY-3..PY-1 rows. aalr_history, aalr_governing_file,
+      aalr_history_filtered and aalr_settlement_population join a file to it on
+      performance year, period and alr_file_type.
     config:
       schema: |
         {%- if var('tuva_schema_prefix',None) != None -%}{{var('tuva_schema_prefix')}}_input_layer{% else %}input_layer{%- endif -%}

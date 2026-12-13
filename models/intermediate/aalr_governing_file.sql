@@ -44,22 +44,13 @@
 
 with delivered_files as (
 
-    select distinct
-          {{ dbt.split_part('file_name', "'.'", 2) }} as aco_id
-        , performance_year
-        , file_period
-        , {{ dbt.split_part('iteration', "'_'", 1) }} as t_stamp
-        , file_name
-        , delivery_id
-        , alr_file_type
-    from {{ ref('stg_aalr1_assigned_beneficiaries') }}
-    where coalesce(alr_file_type, '') <> 'settlement'
+    {{ alr_distinct_files(ref('stg_aalr1_assigned_beneficiaries')) }}
 
 )
 
 , month_numbers as (
 
-    {{ dbt_utils.generate_series(12) }}
+    {{ alr_month_numbers() }}
 
 )
 
@@ -67,7 +58,7 @@ with delivered_files as (
 
     select
           delivered_files.aco_id
-        , cast({{ dbt.dateadd('month', 'month_numbers.generated_number - 1', 'afp.period_start_date') }} as date) as enroll_month
+        , cast({{ dbt.dateadd('month', 'month_numbers.month_number - 1', 'afp.period_start_date') }} as date) as enroll_month
         , delivered_files.performance_year
         , delivered_files.file_period
         , delivered_files.t_stamp
@@ -78,11 +69,12 @@ with delivered_files as (
         , afp.file_type as alr_file_type
     from delivered_files
     inner join {{ ref('aalr_file_parameters') }} as afp
-        on delivered_files.performance_year = afp.performance_year
+        on delivered_files.performance_year = cast(afp.performance_year as {{ dbt.type_string() }})
        and delivered_files.file_period = afp.file_period
        and delivered_files.alr_file_type = afp.file_type
     cross join month_numbers
-    where cast({{ dbt.dateadd('month', 'month_numbers.generated_number - 1', 'afp.period_start_date') }} as date)
+    where coalesce(delivered_files.alr_file_type, '') <> 'settlement'
+      and cast({{ dbt.dateadd('month', 'month_numbers.month_number - 1', 'afp.period_start_date') }} as date)
           <= cast(afp.period_end_date as date)
 
 )

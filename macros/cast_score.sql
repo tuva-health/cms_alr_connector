@@ -29,19 +29,7 @@
 
 {%- endmacro -%}
 
-{%- macro default__cast_score(column_name) %}
-
-    cast( {{ column_name }} as numeric(38,14) )
-
-{%- endmacro -%}
-
-{%- macro redshift__cast_score(column_name) -%}
-
-    cast( {{ column_name }} as numeric(38,14) )
-
-{%- endmacro -%}
-
-{%- macro snowflake__cast_score(column_name) %}
+{%- macro default__cast_score(column_name) -%}
 
     cast( {{ column_name }} as numeric(38,14) )
 

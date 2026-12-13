@@ -4,81 +4,115 @@
     governing file does not list has no row for that month, even when an
     earlier or later file lists them.
 
-    Within the governing file, row_number = 1 keeps one row per beneficiary
-    and month. aalr_history ranks each beneficiary's rows by (performance
-    year, priority, ITERATION desc), and the governing file is by construction
-    the first of those that covers the month, so its rows rank 1.
+    Built directly from the governing deliveries and only the months each
+    delivery actually governs (rather than scanning all historical deliveries
+    in aalr_history), so downstream builds of enrollment and
+    provider_attribution skip superseded files completely and run in parallel
+    with aalr_history.
 
     The Table 1-5 turnover reasons (plur_r05 .. nofnd_r06) are not carried
     here (TUVA-109). A beneficiary assigned in the governing file is never in
     that file's Table 1-5, so on these rows they could only ever be NULL; the
     performance year's latest reason stays on every row of aalr_history.
 */
-SELECT
-  ap.row_number,
-  ap.enroll_month,
-  ap.month_number,
-  ap.enroll_flag,
-  ap.bene_mbi_id,
-  ap.bene_hic_num,
-  ap.bene_1st_name,
-  ap.bene_last_name,
-  ap.bene_sex_cd,
-  ap.bene_brth_dt,
-  ap.bene_death_dt,
-  ap.geo_ssa_cnty_cd_name,
-  ap.geo_ssa_state_name,
-  ap.state_county_cd,
-  ap.in_va_max,
-  ap.va_tin,
-  ap.va_npi,
-  ap.cba_flag,
-  ap.assignment_type,
-  ap.assigned_before,
-  ap.asg_status,
-  ap.partd_months,
-  ap.hcc_version,
-  {% for i in range(1, 121) %}
-  ap.hcc_col_{{ i }},
-  {% endfor %}
-  {% for i in range(1, 13) %}
-  ap.bene_rsk_r_scre_{{ '%02d' % i }},
-  {% endfor %}
-  ap.esrd_score,
-  ap.dis_score,
-  ap.agdu_score,
-  ap.agnd_score,
-  ap.dem_esrd_score,
-  ap.dem_dis_score,
-  ap.dem_agdu_score,
-  ap.dem_agnd_score,
-  ap.new_enrollee,
-  ap.lti_status,
-  ap.bene_race_cd,
-  ap.bene_psnyrs_dual,
-  ap.directory_name,
-  ap.file_name,
-  ap.FILE_TYPE,
-  ap.FILE_PERIOD,
-  ap.PERFORMANCE_YEAR,
-  ap.ITERATION,
-  ap.report_year,
-  ap.period_start_date,
-  ap.period_end_date,
-  ap.priority,
-  ap.alr_file_type,
-  ap.TOP_TIN,
-  ap.TIN_EM_COUNT,
-  ap.TOP_NPI,
-  ap.NPI_EM_COUNT,
-  ap.VA_SELECTION_ONLY,
-  ap.ADI_NATRANK,
-  ap.BENE_LIS_STATUS,
-  ap.BENE_DUAL_STATUS,
-  ap.BENE_PSNYRS_LIS_DUAL,
-  ap.BENE_PSNYRS
-FROM {{ ref('aalr_history')}} as ap
-INNER JOIN {{ ref('aalr_governing_file') }} as gf
-  ON ap.file_name = gf.file_name
-  AND ap.enroll_month = gf.enroll_month
-WHERE ap.row_number = 1
+
+with governing_deliveries as (
+
+    select
+          df.file_name
+        , df.file_type
+        , df.file_period
+        , df.performance_year
+        , df.iteration
+        , df.delivery_id
+        , df.alr_file_type
+        , afp.report_year
+        , afp.period_start_date
+        , afp.period_end_date
+        , afp.priority
+    from (
+        {{ alr_distinct_files(ref('aalr_governing_file')) }}
+    ) as df
+    inner join {{ ref('aalr_file_parameters') }} as afp
+        on df.performance_year = cast(afp.performance_year as {{ dbt.type_string() }})
+       and df.file_period = afp.file_period
+       and df.alr_file_type = afp.file_type
+
+)
+
+, month_numbers as (
+
+    {{ alr_month_numbers() }}
+
+)
+
+, governing_months as (
+
+    select
+          gd.file_name
+        , gf.enroll_month
+        , m.month_number
+        , gd.file_type
+        , gd.file_period
+        , gd.performance_year
+        , gd.iteration
+        , gd.report_year
+        , gd.period_start_date
+        , gd.period_end_date
+        , gd.priority
+        , gd.alr_file_type
+    from governing_deliveries as gd
+    cross join month_numbers as m
+    inner join {{ ref('aalr_governing_file') }} as gf
+        on gd.file_name = gf.file_name
+       and cast({{ dbt.dateadd('month', 'm.month_number - 1', 'gd.period_start_date') }} as date) = gf.enroll_month
+
+)
+
+, {{ aalr_enriched_beneficiaries('governing_deliveries') }}
+
+-- Narrow key-only window guards multi-ACO uniqueness on (bene_mbi_id, enroll_month)
+-- without buffering wide beneficiary rows in the sort.
+, ranked_months as (
+
+    select
+          eb.bene_mbi_id
+        , eb.file_name
+        , gm.enroll_month
+        , gm.month_number
+        , row_number() over (
+            partition by eb.bene_mbi_id, gm.enroll_month
+            order by gm.performance_year, gm.priority, gm.iteration desc
+          ) as row_number
+    from enriched_beneficiaries as eb
+    inner join governing_months as gm
+        on eb.file_name = gm.file_name
+
+)
+
+select
+      rm.row_number
+    , rm.enroll_month
+    , rm.month_number
+    , {{ aalr1_enroll_flag_case('rm.month_number', 'eb') }} as enroll_flag
+    , {{ aalr1_attribute_columns('eb') }}
+    , eb.directory_name
+    , gm.file_name
+    , gm.file_type as FILE_TYPE
+    , gm.file_period as FILE_PERIOD
+    , gm.performance_year as PERFORMANCE_YEAR
+    , gm.iteration as ITERATION
+    , gm.report_year
+    , gm.period_start_date
+    , gm.period_end_date
+    , gm.priority
+    , gm.alr_file_type
+    , {{ aalr_enrichment_columns('eb') }}
+from ranked_months as rm
+inner join enriched_beneficiaries as eb
+    on rm.bene_mbi_id = eb.bene_mbi_id
+   and rm.file_name = eb.file_name
+inner join governing_months as gm
+    on rm.file_name = gm.file_name
+   and rm.enroll_month = gm.enroll_month
+where rm.row_number = 1
