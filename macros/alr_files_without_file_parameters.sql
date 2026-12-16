@@ -19,13 +19,17 @@
 
 with delivered as (
 
-    select distinct delivery_id, performance_year, file_period, alr_file_type
-    from {{ ref('stg_aalr1_assigned_beneficiaries') }}
-
-    union
-
-    select distinct delivery_id, performance_year, file_period, alr_file_type
-    from {{ ref('stg_aalr5_beneficiary_turnover') }}
+    select distinct
+          delivery_id
+        , performance_year
+        , file_period
+        , alr_file_type
+    from (
+        {{ cms_aalr_connector.alr_distinct_files([
+            ref('stg_aalr1_assigned_beneficiaries'),
+            ref('stg_aalr5_beneficiary_turnover')
+        ]) }}
+    ) as parsed_files
 
 )
 
@@ -36,7 +40,7 @@ select
     , delivered.alr_file_type
 from delivered
 left join {{ ref('aalr_file_parameters') }} as afp
-    on cast(delivered.performance_year as {{ dbt.type_int() }}) = afp.performance_year
+    on delivered.performance_year = cast(afp.performance_year as {{ dbt.type_string() }})
    and delivered.file_period = afp.file_period
    and delivered.alr_file_type = afp.file_type
 where afp.file_type is null

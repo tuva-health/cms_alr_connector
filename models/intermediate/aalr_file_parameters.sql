@@ -3,8 +3,8 @@
     row per (performance_year, file_period, file_type), the key every model
     joins a file on (alr_file_type from extract_file_metadata is file_type).
     aalr_history (Table 1-1 and the Table 1-5 turnover lookup),
-    aalr_governing_file and aalr_settlement_population read it instead of the
-    mssp_file_parameters seed.
+    aalr_governing_file, aalr_history_filtered and aalr_settlement_population
+    read it instead of the mssp_file_parameters seed.
 
     It is the seed plus a derived row for each delivered benchmark AALR the
     seed has no row for. The seed's benchmark rows are BY1-BY3 = PY-3..PY-1,
@@ -59,7 +59,9 @@ with seed as (
     select distinct
           cast(performance_year as {{ dbt.type_int() }}) as performance_year
         , file_period
-    from {{ ref('stg_aalr1_assigned_beneficiaries') }}
+    from (
+        {{ alr_distinct_files(ref('stg_aalr1_assigned_beneficiaries')) }}
+    ) as delivered_files
     where alr_file_type = 'benchmark'
 
 )

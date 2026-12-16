@@ -22,59 +22,61 @@
     byte-identical, but the settlement AALR only in the embargoed copy. A
     settlement AALR delivered more than once keeps every delivery here, and
     is_latest_delivery marks the rows of each ACO and performance year's
-    latest T-stamp (text order), the only delivery's when there is one. A beneficiary listed only in an earlier copy has no
-    is_latest_delivery row. A beneficiary with no Table 1-9 row in its
-    delivery has NULL person-years.
+    latest T-stamp (text order), the only delivery's when there is one. A
+    beneficiary listed only in an earlier copy has no is_latest_delivery row.
+    A beneficiary with no Table 1-9 row in its delivery has NULL person-years.
 */
 
-with settlement as (
+with settlement_deliveries as (
 
     select
-          aalr1.*
-        , {{ dbt.split_part('aalr1.file_name', "'.'", 2) }} as aco_id
-        , {{ dbt.split_part('aalr1.iteration', "'_'", 1) }} as t_stamp
-    from {{ ref('stg_aalr1_assigned_beneficiaries') }} as aalr1
-    where aalr1.alr_file_type = 'settlement'
+          df.file_name
+        , df.file_type
+        , df.file_period
+        , df.performance_year
+        , df.iteration
+        , df.alr_file_type
+        , df.delivery_id
+        , df.aco_id
+        , df.t_stamp
+        , df.t_stamp = max(df.t_stamp) over (
+            partition by df.aco_id, df.performance_year
+          ) as is_latest_delivery
+        , afp.report_year
+        , afp.period_start_date
+        , afp.period_end_date
+    from (
+        {{ alr_distinct_files(ref('stg_aalr1_assigned_beneficiaries')) }}
+    ) as df
+    -- aalr_file_parameters (TUVA-164): a settlement with no row keeps its rows
+    -- here, with a NULL period, and alr_file_without_file_parameters names it.
+    left join {{ ref('aalr_file_parameters') }} as afp
+        on df.performance_year = cast(afp.performance_year as {{ dbt.type_string() }})
+       and df.file_period = afp.file_period
+       and df.alr_file_type = afp.file_type
+    where df.alr_file_type = 'settlement'
 
-),
+)
 
-{{ aalr_top_tin_and_npi() }}
+, {{ aalr_enriched_beneficiaries('settlement_deliveries') }}
 
 select
-      settlement.*
-    , settlement.t_stamp = max(settlement.t_stamp) over (
-        partition by settlement.aco_id, settlement.performance_year
-      ) as is_latest_delivery
-    , afp.report_year
-    , afp.period_start_date
-    , afp.period_end_date
-    , tt.MASTER_ID as TOP_TIN
-    , tt.B_EM_LINE_CNT_T as TIN_EM_COUNT
-    , tn.NPI_USED as TOP_NPI
-    , tn.PCS_COUNT as NPI_EM_COUNT
-    , baov.VA_SELECTION_ONLY
-    , bu.ADI_NATRANK
-    , bu.BENE_LIS_STATUS
-    , bu.BENE_DUAL_STATUS
-    , bu.BENE_PSNYRS_LIS_DUAL
-    , bu.BENE_PSNYRS
-from settlement
--- aalr_file_parameters (TUVA-164): a settlement with no row keeps its rows here, with a NULL period, and the
--- alr_file_without_file_parameters test names it.
-left join {{ ref('aalr_file_parameters') }} as afp
-    on settlement.performance_year = afp.performance_year
-   and settlement.file_period = afp.file_period
-   and settlement.alr_file_type = afp.file_type
-left join top_tin as tt
-    on settlement.bene_mbi_id = tt.BENE_MBI_ID
-   and settlement.delivery_id = tt.DELIVERY_ID
-left join top_npi as tn
-    on settlement.bene_mbi_id = tn.BENE_MBI_ID
-   and tt.MASTER_ID = tn.MASTER_ID
-   and settlement.delivery_id = tn.DELIVERY_ID
-left join {{ ref('stg_aalr6_beneficiaries_assignable_or_voluntary') }} as baov
-    on settlement.bene_mbi_id = baov.BENE_MBI_ID
-   and settlement.delivery_id = baov.DELIVERY_ID
-left join {{ ref('stg_aalr9_beneficiaries_underserved') }} as bu
-    on settlement.bene_mbi_id = bu.BENE_MBI_ID
-   and settlement.delivery_id = bu.DELIVERY_ID
+      {{ aalr1_attribute_columns('eb', include_enrollflags=true) }}
+    , eb.directory_name
+    , sd.file_name
+    , sd.file_type as FILE_TYPE
+    , sd.file_period as FILE_PERIOD
+    , sd.performance_year as PERFORMANCE_YEAR
+    , sd.iteration as ITERATION
+    , sd.alr_file_type as ALR_FILE_TYPE
+    , sd.delivery_id as DELIVERY_ID
+    , sd.aco_id
+    , sd.t_stamp
+    , sd.is_latest_delivery
+    , sd.report_year
+    , sd.period_start_date
+    , sd.period_end_date
+    , {{ aalr_enrichment_columns('eb') }}
+from enriched_beneficiaries as eb
+inner join settlement_deliveries as sd
+    on eb.file_name = sd.file_name

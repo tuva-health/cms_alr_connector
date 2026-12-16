@@ -18,20 +18,10 @@
     MBI.
 */
 
-with beneficiary_xref as (
+with attribution as (
 
     select
-          prvs_num
-        , crnt_num
-    from {{ ref('medicare_cclf_connector', 'int_beneficiary_xref_deduped') }}
-
-)
-
-, attribution as (
-
-    select
-          coalesce(beneficiary_xref.crnt_num, ahf.bene_mbi_id) as person_id
-        , ahf.bene_mbi_id
+          coalesce(xref.crnt_num, ahf.bene_mbi_id) as person_id
         , ahf.enroll_month
         , ahf.top_npi
         , ahf.top_tin
@@ -39,43 +29,43 @@ with beneficiary_xref as (
         , ahf.period_end_date
         , row_number() over (
             partition by
-                  coalesce(beneficiary_xref.crnt_num, ahf.bene_mbi_id)
+                  coalesce(xref.crnt_num, ahf.bene_mbi_id)
                 , ahf.enroll_month
             order by
                   ahf.performance_year
                 , ahf.priority
                 , ahf.iteration desc
-                , case when beneficiary_xref.crnt_num is null then 0 else 1 end
+                , case when xref.crnt_num is null then 0 else 1 end
                 , ahf.bene_mbi_id
           ) as person_month_rank
     from {{ ref('aalr_history_filtered') }} as ahf
-    left join beneficiary_xref
-        on ahf.bene_mbi_id = beneficiary_xref.prvs_num
+    left join {{ ref('medicare_cclf_connector', 'int_beneficiary_xref_deduped') }} as xref
+        on ahf.bene_mbi_id = xref.prvs_num
     where ahf.enroll_flag > 0
 
 )
 
-SELECT
-    cast(person_id as {{ dbt.type_string() }}) as person_id
-  , cast(person_id as {{ dbt.type_string() }}) as member_id
-  , cast(person_id as {{ dbt.type_string() }}) as patient_id
-  , cast({{ format_yyyymm('enroll_month') }} as {{ dbt.type_string() }}) as year_month
-  , cast('medicare' as {{ dbt.type_string() }}) as payer
-  , cast('medicare' as {{ dbt.type_string() }}) as {{ quote_column('plan') }}
-  , cast('medicare' as {{ dbt.type_string() }}) as data_source
-  , cast(top_npi as {{ dbt.type_string() }}) as payer_attributed_provider
-  , cast(top_tin as {{ dbt.type_string() }}) as payer_attributed_provider_practice
-  , cast(null as {{ dbt.type_string() }}) as payer_attributed_provider_organization
-  , cast(null as {{ dbt.type_string() }}) as payer_attributed_provider_lob
-  , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider
-  , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_practice
-  , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_organization
-  , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_lob
-  -- Tuva Core 1.0 provider_attribution contract columns. The governing ALR's
-  -- Table 1-1 file, and its period end as the load date, the same value
-  -- `enrollment` publishes as file_date (medicare_cclf_connector's ingest_datetime).
-  , cast(file_name as {{ dbt.type_string() }}) as file_name
-  , cast(period_end_date as {{ dbt.type_timestamp() }}) as ingest_datetime
-  , cast(null as {{ dbt.type_string() }}) as tuva_last_run
-FROM attribution
-WHERE person_month_rank = 1
+select
+      cast(person_id as {{ dbt.type_string() }}) as person_id
+    , cast(person_id as {{ dbt.type_string() }}) as member_id
+    , cast(person_id as {{ dbt.type_string() }}) as patient_id
+    , cast({{ format_yyyymm('enroll_month') }} as {{ dbt.type_string() }}) as year_month
+    , cast('medicare' as {{ dbt.type_string() }}) as payer
+    , cast('medicare' as {{ dbt.type_string() }}) as {{ quote_column('plan') }}
+    , cast('medicare' as {{ dbt.type_string() }}) as data_source
+    , cast(top_npi as {{ dbt.type_string() }}) as payer_attributed_provider
+    , cast(top_tin as {{ dbt.type_string() }}) as payer_attributed_provider_practice
+    , cast(null as {{ dbt.type_string() }}) as payer_attributed_provider_organization
+    , cast(null as {{ dbt.type_string() }}) as payer_attributed_provider_lob
+    , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider
+    , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_practice
+    , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_organization
+    , cast(null as {{ dbt.type_string() }}) as custom_attributed_provider_lob
+    -- Tuva Core 1.0 provider_attribution contract columns. The governing ALR's
+    -- Table 1-1 file, and its period end as the load date, the same value
+    -- `enrollment` publishes as file_date (medicare_cclf_connector's ingest_datetime).
+    , cast(file_name as {{ dbt.type_string() }}) as file_name
+    , cast(period_end_date as {{ dbt.type_timestamp() }}) as ingest_datetime
+    , cast(null as {{ dbt.type_string() }}) as tuva_last_run
+from attribution
+where person_month_rank = 1
