@@ -46,7 +46,7 @@ These are the warehouses CI builds on every pull request, and the ones the relea
 
 | | v1.2.1 |
 |---|---|
-| dbt Core | 1.10.5 or later (Tuva Core's `require-dbt-version` is `>=1.10.5,<3.0.0`). CI runs dbt-core 1.10.20 with dbt-duckdb 1.10.1 and dbt-snowflake 1.10.7, pinned in `uv.lock`. |
+| dbt Core | 1.10.5 or later (Tuva Core's `require-dbt-version` is `>=1.10.5,<3.0.0`). CI runs dbt-core 1.11.17 with dbt-duckdb 1.10.1 and dbt-snowflake 1.12.6 on Python 3.11, pinned in `uv.lock`. |
 | Medicare CCLF Connector | `v1.0.4`, installed by this package's `packages.yml`. |
 | Tuva Core | 1.0.0 (`tuva-health/tuva-core`, tag `v1.0.0`), installed through the Medicare CCLF Connector. Tuva Project 0.x is not supported. |
 
