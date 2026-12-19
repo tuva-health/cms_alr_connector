@@ -100,7 +100,10 @@ models:
       - name: file_period
         description: Report period of the governing file (e.g. 2025Q3, Y2024), as in the staging models.
       - name: t_stamp
-        description: Delivery T-stamp of the governing file, ITERATION without its _1-<table> suffix (e.g. T0310000).
+        description: >
+          Delivery T-stamp of the governing file, ITERATION without its
+          _1-<table> suffix (e.g. T0310000). NULL for a HALR file (the PY2027
+          initial assignment), whose name has no T-stamp.
       - name: file_name
         description: The governing file's Table 1-1 file name.
       - name: delivery_id

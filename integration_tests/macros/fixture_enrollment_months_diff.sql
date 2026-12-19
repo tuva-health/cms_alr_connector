@@ -1,7 +1,7 @@
 {#-
     Fixture-test helper: compares the months a beneficiary is enrolled in
     `enrollment` with the months a scenario expects, over the fixture window
-    2023-10 to 2026-03. Returns one row per month that is expected but missing
+    2023-10 to 2026-09. Returns one row per month that is expected but missing
     or present but not expected.
 
     expected_months: list of (first_month, last_month) pairs, 'YYYY-MM-DD'.
@@ -21,7 +21,7 @@
         {{ dbt_utils.date_spine(
             datepart="month",
             start_date="cast('2023-10-01' as date)",
-            end_date="cast('2026-04-01' as date)"
+            end_date="cast('2026-10-01' as date)"
         ) }}
     ) as spine
     left join (

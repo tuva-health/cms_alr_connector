@@ -45,13 +45,14 @@ The seeds are small, fully synthetic ALR and CCLF tables. A generator kept
 outside this repository builds them deterministically. Every identifier is
 invented and visibly fake (MBIs `9TT0FK…`, ACO `A0000`, TINs `00100000#`, NPIs
 `199990…`, SSA state-county `00103`, names `SYN…`/`CCLFTEST`/`ALRTEST`), and all
-dates fall in an invented 2023-10 to 2026-03 window. No real beneficiary or
+dates fall in an invented 2023-10 to 2026-09 window. No real beneficiary or
 provider data is committed, and fixture files must not be hand-edited: change
 and rerun the generator instead.
 
-The ALR seeds hold eleven deliveries for one ACO. `file_name` is the inner CSV
+The ALR seeds hold twelve deliveries for one ACO. `file_name` is the inner CSV
 name CMS ships (`P.A0000.ACO.QALR.2025Q1.D259999.T0100000_1-1.csv`) and
-`directory_name` the nested zip that holds it:
+`directory_name` the nested zip that holds it, or the folder for the PY2027
+layout:
 
 | delivery | inner ALR | window |
 | --- | --- | --- |
@@ -64,6 +65,7 @@ name CMS ships (`P.A0000.ACO.QALR.2025Q1.D259999.T0100000_1-1.csv`) and
 | settlement, unembargoed | `AALR.Y2025.D259999.T1111111` | 2025 (governs no month) |
 | benchmark with no `mssp_file_parameters` row | `AALR.Y2024.D289999.T1111111` | 2024, derived (governs no month) |
 | unclassified (Y-year after its PY) | `AALR.Y2026.D259999.T2222222` | none: no parameters row can match |
+| PY2027 initial assignment (HASSGN, folder layout) | `Y2027_ALR/HALR.A0000.Y2027` | 2025-10..2026-09 |
 
 The CCLF seeds are byte-identical to medicare_cclf_connector v1.0.0's own
 fixtures (same generator) for every table it reads except `enrollment`, and
@@ -122,7 +124,12 @@ The scenarios cover:
   whose Y-year is after its performance year, so `alr_file_type` is NULL. The
   connector's `alr_file_without_file_parameters` test names exactly this
   file. `dbt_project.yml` sets that test to `warn` here, because the fixtures
-  include the file on purpose. The file reaches no model past staging.
+  include the file on purpose. The file reaches no model past staging;
+- the PY2027 initial assignment in the folder layout (A19):
+  `HALR.A0000.Y2027_1-1.csv`, whose name has no `P.`, `ACO`, `D` or `T`
+  part. It is read as the PY2027 initial assignment. `9TT0FK2XX16` is listed
+  only there and is enrolled exactly 2026-04..09, with the delivery's TIN and
+  NPI: PY2026's 2026Q1 governs 2025-10..2026-03 and does not list it.
 
 Tests for known connector bugs carry the Linear issue key as a tag and fail
 until the bug is fixed, e.g. `--select tag:tuva-110`. Every fixture test
