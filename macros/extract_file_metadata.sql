@@ -30,7 +30,8 @@
     initial assignment. That is the only HALR delivery seen so far (one PY2027
     HASSGN bundle). If CMS ships a benchmark-year or settlement ALR under the
     same name shape, this rule would read it as an initial assignment: revisit
-    it when one is seen. A HALR name has no T-stamp, so ITERATION is NULL, and
+    it when one is seen. A HALR name has no T-stamp, so ITERATION is NULL (the models
+    order it NULLS LAST, so a stamped delivery wins a tie on every warehouse), and
     a redelivery would have the same FILE_NAME and DELIVERY_ID as the
     delivery it replaces.
 
@@ -56,7 +57,7 @@
         ELSE {{ p5 }}
     END AS FILE_PERIOD,
     CASE WHEN {{ is_halr }}
-        THEN substring({{ halr_period }}, 2, 4)
+        THEN CASE WHEN {{ halr_period }} LIKE 'Y%' THEN substring({{ halr_period }}, 2, 4) END
         WHEN {{ is_initial }}
         THEN concat('20', substring({{ p5 }}, 2, 2))
         ELSE {{ p6_year }}

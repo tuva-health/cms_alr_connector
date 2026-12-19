@@ -37,7 +37,21 @@ where file_name = 'HALR.A0000.Y2027_1-1.csv'
      or coalesce(cast(performance_year as {{ dbt.type_string() }}), '') <> '2027'
      or coalesce(alr_file_type, '') <> 'initial'
      or coalesce(delivery_id, '') <> 'HALR.A0000.Y2027'
+     or coalesce(file_type, '') <> 'HALR'
+     or iteration is not null
   )
+
+union all
+
+-- The name has no T-stamp, so the governing file's is null.
+select
+      'A19' as scenario
+    , cast(null as {{ dbt.type_string() }}) as bene_mbi_id
+    , enroll_month
+    , 't_stamp not null on the HALR governing file' as failure
+from {{ ref('aalr_governing_file') }}
+where file_name = 'HALR.A0000.Y2027_1-1.csv'
+  and t_stamp is not null
 
 union all
 
