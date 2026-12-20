@@ -44,7 +44,7 @@ These are the warehouses CI builds on every pull request, and the ones the relea
 
 ## 📦 Supported versions
 
-| | v1.2.1 |
+| | v1.3.0 |
 |---|---|
 | dbt Core | 1.10.5 or later (Tuva Core's `require-dbt-version` is `>=1.10.5,<3.0.0`). CI runs dbt-core 1.11.17 with dbt-duckdb 1.10.1 and dbt-snowflake 1.12.6 on Python 3.11, pinned in `uv.lock`. |
 | Medicare CCLF Connector | `v1.0.4`, installed by this package's `packages.yml`. |
@@ -61,7 +61,7 @@ Add the connector to your project's `packages.yml`, pinned to a release tag, and
 ```yaml
 packages:
   - git: "https://github.com/tuva-health/cms_alr_connector.git"
-    revision: v1.2.1
+    revision: v1.3.0
 ```
 
 It installs the Medicare CCLF Connector `v1.0.4` and Tuva Core `v1.0.0`. If your project
@@ -257,7 +257,7 @@ Projects install a release by tag:
 ```yaml
 packages:
   - git: https://github.com/tuva-health/cms_alr_connector.git
-    revision: v1.2.1
+    revision: v1.3.0
 ```
 <br/><br/>
 
