@@ -44,7 +44,7 @@ These are the warehouses CI builds on every pull request, and the ones the relea
 
 ## 📦 Supported versions
 
-| | v1.2.1 |
+| | v1.3.0 |
 |---|---|
 | dbt Core | 1.10.5 or later (Tuva Core's `require-dbt-version` is `>=1.10.5,<3.0.0`). CI runs dbt-core 1.11.17 with dbt-duckdb 1.10.1 and dbt-snowflake 1.12.6 on Python 3.11, pinned in `uv.lock`. |
 | Medicare CCLF Connector | `v1.0.4`, installed by this package's `packages.yml`. |
@@ -61,7 +61,7 @@ Add the connector to your project's `packages.yml`, pinned to a release tag, and
 ```yaml
 packages:
   - git: "https://github.com/tuva-health/cms_alr_connector.git"
-    revision: v1.2.1
+    revision: v1.3.0
 ```
 
 It installs the Medicare CCLF Connector `v1.0.4` and Tuva Core `v1.0.0`. If your project
@@ -96,10 +96,15 @@ The field `file_name` is used throughout this connector to determine the perform
 |---|---|
 | Quarterly ALR | `P.A<ACO>.ACO.QALR.<PY>Q<n>.D<YY>9999.T<nnnnnnn>_1-<table>.csv`, e.g. `...QALR.2025Q3.D259999...` |
 | Annual (benchmark) ALR | `P.A<ACO>.ACO.AALR.Y<yyyy>.D<YY>9999.T<nnnnnnn>_1-<table>.csv`, with `<yyyy>` before the performance year, e.g. `...AALR.Y2023.D259999...` |
-| Initial assignment ALR (HASSGN bundle) | `P.A<ACO>.ACO.AALR.D<YY>9999.T<nnnnnnn>_1-<table>.csv`, with no period part |
+| Initial assignment ALR (HASSGN bundle), through PY2026 | `P.A<ACO>.ACO.AALR.D<YY>9999.T<nnnnnnn>_1-<table>.csv`, with no period part |
+| Initial assignment ALR (HASSGN bundle), from PY2027 | `HALR.A<ACO>.Y<yyyy>_1-<table>.csv`, with `<yyyy>` the performance year, e.g. `HALR.A<ACO>.Y2027_1-1.csv` |
 | Settlement ALR (STLMT bundle) | `P.A<ACO>.ACO.AALR.Y<yyyy>.D<YY>9999.T<nnnnnnn>_1-<table>.csv`, with `<yyyy>` the performance year itself, e.g. `...AALR.Y2025.D259999...` |
 
-The fourth part is the report type (`QALR` or `AALR`) and the fifth the report period (`<PY>Q<n>` or `Y<yyyy>`). The two digits after `D` in the sixth part give the performance year (`D25…` is PY 2025). A name with no period part is read as the initial assignment for PY 20YY, with period `Y20YY`. The staging models' `alr_file_type` classifies each file as `quarterly`, `initial`, `benchmark` or `settlement` from these parts, and `delivery_id` (the file name without `_1-<table>.csv`) identifies its delivery; the connector joins one ALR table to another on `delivery_id`. The performance year, period and `alr_file_type` are joined to the `mssp_file_parameters` seed, whose `priority` picks the file that wins: lower is preferred.
+The fourth part is the report type (`QALR` or `AALR`) and the fifth the report period (`<PY>Q<n>` or `Y<yyyy>`). The two digits after `D` in the sixth part give the performance year (`D25…` is PY 2025). A name with no period part is read as the initial assignment for PY 20YY, with period `Y20YY`.
+
+From PY2027 the HASSGN bundle holds the table CSVs in a plain folder (`Y2027_ALR/`), where earlier years had a nested zip, and the CSV name is `HALR.A<ACO>.Y<yyyy>_1-<table>.csv`: no `P.`, `ACO`, `D` or `T` part. The connector reads a name whose first part is `HALR` as the initial assignment for performance year `<yyyy>`, with period `Y<yyyy>`. This rests on the one delivery in this shape seen so far, a PY2027 initial assignment. The name has no T-stamp, so a redelivery would carry the same `file_name` as the delivery it replaces: load only one delivery of such a file. If CMS ships a benchmark-year or settlement ALR under the same name shape, it would be read as an initial assignment, and the rule will need revisiting.
+
+The staging models' `alr_file_type` classifies each file as `quarterly`, `initial`, `benchmark` or `settlement` from these parts, and `delivery_id` (the file name without `_1-<table>.csv`) identifies its delivery; the connector joins one ALR table to another on `delivery_id`. The performance year, period and `alr_file_type` are joined to the `mssp_file_parameters` seed, whose `priority` picks the file that wins: lower is preferred.
 
 **Settlement ALRs never govern a month.** CMS's final settlement bundle for a performance year carries an AALR for that year, CMS's final list of the beneficiaries it reconciles the year on. It has the same performance year and period as the year's initial assignment, and CMS can ship both under one T-stamp (`D259999.T0000000`). The connector classifies it as `settlement`, and its `mssp_file_parameters` row (with no `priority`) maps its `EnrollFlag1`..`EnrollFlag12` onto January to December of the performance year. It is kept out of `aalr_history` and `aalr_governing_file` explicitly, so `enrollment`, `provider_attribution` and every model they feed keep the quarterly, initial and benchmark ALRs, the files a projection is built from (TUVA-113).
 
@@ -252,7 +257,7 @@ Projects install a release by tag:
 ```yaml
 packages:
   - git: https://github.com/tuva-health/cms_alr_connector.git
-    revision: v1.2.1
+    revision: v1.3.0
 ```
 <br/><br/>
 

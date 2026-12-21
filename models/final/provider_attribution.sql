@@ -34,7 +34,7 @@ with attribution as (
             order by
                   ahf.performance_year
                 , ahf.priority
-                , ahf.iteration desc
+                , ahf.iteration desc nulls last
                 , case when xref.crnt_num is null then 0 else 1 end
                 , ahf.bene_mbi_id
           ) as person_month_rank

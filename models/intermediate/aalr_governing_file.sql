@@ -85,7 +85,7 @@ with delivered_files as (
           file_months.*
         , row_number() over (
             partition by aco_id, enroll_month
-            order by performance_year_number, priority, t_stamp desc
+            order by performance_year_number, priority, t_stamp desc nulls last
           ) as governing_rank
     from file_months
 

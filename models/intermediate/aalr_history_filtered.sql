@@ -82,7 +82,7 @@ with governing_deliveries as (
         , gm.month_number
         , row_number() over (
             partition by eb.bene_mbi_id, gm.enroll_month
-            order by gm.performance_year, gm.priority, gm.iteration desc
+            order by gm.performance_year, gm.priority, gm.iteration desc nulls last
           ) as row_number
     from enriched_beneficiaries as eb
     inner join governing_months as gm

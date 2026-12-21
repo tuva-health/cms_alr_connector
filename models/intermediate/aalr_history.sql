@@ -75,7 +75,7 @@ with delivery_parameters as (
         , bt.nofnd_r06
         , row_number() over (
             partition by bt.bene_mbi_id, tf.performance_year
-            order by tf.priority, tf.iteration desc
+            order by tf.priority, tf.iteration desc nulls last
           ) as rn
     from {{ ref('stg_aalr5_beneficiary_turnover') }} as bt
     inner join turnover_files as tf
@@ -102,7 +102,7 @@ with delivery_parameters as (
             partition by
                   eb.bene_mbi_id
                 , cast({{ dbt.dateadd('month', 'm.month_number - 1', 'dp.period_start_date') }} as date)
-            order by dp.performance_year, dp.priority, dp.iteration desc
+            order by dp.performance_year, dp.priority, dp.iteration desc nulls last
           ) as row_number
     from enriched_beneficiaries as eb
     inner join delivery_parameters as dp

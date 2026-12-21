@@ -23,7 +23,7 @@ where bene_mbi_id = '9TT0FK0XX06'
   and (
         (enroll_month between cast('2025-04-01' as date) and cast('2025-09-01' as date)
          and (cast(performance_year as {{ dbt.type_string() }}) <> '2025' or enroll_flag <> 4))
-     or (enroll_month >= cast('2025-10-01' as date)
+     or (enroll_month between cast('2025-10-01' as date) and cast('2026-03-01' as date)
          and cast(performance_year as {{ dbt.type_string() }}) <> '2026')
   )
 
